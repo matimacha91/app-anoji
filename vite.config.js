@@ -9,9 +9,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Mi App',
-        short_name: 'Mi App',
-        description: 'Mi aplicación',
+        name: 'Anoji',
+        short_name: 'Anoji',
+        description: 'Registro de alumnos y asistencias',
         lang: 'es',
         theme_color: '#4f46e5',
         background_color: '#ffffff',

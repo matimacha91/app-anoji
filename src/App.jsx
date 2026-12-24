@@ -1,122 +1,480 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useMemo, useState } from 'react'
+import { useDatos, nuevoId, hoy, formatearFecha } from './datos.js'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+// Navegación con "#" en la dirección, así el botón "atrás" del celular funciona.
+function useRuta() {
+  const leer = () => window.location.hash.replace(/^#\/?/, '').split('/')
+  const [ruta, setRuta] = useState(leer)
+  useEffect(() => {
+    const alCambiar = () => {
+      setRuta(leer())
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', alCambiar)
+    return () => window.removeEventListener('hashchange', alCambiar)
+  }, [])
+  return ruta
+}
+
+function ir(ruta) {
+  window.location.hash = '/' + ruta
+}
+
+function volver() {
+  if (window.history.length > 1) window.history.back()
+  else ir('')
+}
+
+const ESTADOS = {
+  activo: 'Activo',
+  potencial: 'Potencial',
+}
+
+const TIPOS = {
+  clase: 'Clase',
+  actividad: 'Actividad',
+}
+
+export default function App() {
+  const [datos, acciones] = useDatos()
+  const [pantalla, id] = useRuta()
+
+  const alumno = id ? datos.alumnos.find((a) => a.id === id) : null
+
+  if (pantalla === 'nuevo') {
+    return <FormAlumno onGuardar={acciones.guardarAlumno} />
+  }
+  if (pantalla === 'editar' && alumno) {
+    return <FormAlumno alumno={alumno} onGuardar={acciones.guardarAlumno} />
+  }
+  if (pantalla === 'alumno' && alumno) {
+    return <FichaAlumno alumno={alumno} datos={datos} acciones={acciones} />
+  }
+  if (pantalla === 'respaldo') {
+    return <Respaldo datos={datos} acciones={acciones} />
+  }
+  return <Lista datos={datos} />
+}
+
+/* ---------- Lista de alumnos ---------- */
+
+function Lista({ datos }) {
+  const [filtro, setFiltro] = useState('activo')
+  const [busqueda, setBusqueda] = useState('')
+
+  const ultimaVisita = useMemo(() => {
+    const m = {}
+    for (const x of datos.asistencias) {
+      if (!m[x.alumnoId] || x.fecha > m[x.alumnoId]) m[x.alumnoId] = x.fecha
+    }
+    return m
+  }, [datos.asistencias])
+
+  const cuenta = (estado) => datos.alumnos.filter((a) => a.estado === estado).length
+
+  const texto = busqueda.trim().toLowerCase()
+  const visibles = datos.alumnos
+    .filter((a) => filtro === 'todos' || a.estado === filtro)
+    .filter(
+      (a) =>
+        !texto ||
+        a.nombre.toLowerCase().includes(texto) ||
+        (a.telefono || '').includes(texto),
+    )
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
+    <div className="pantalla">
+      <header className="barra">
+        <h1>Alumnos</h1>
+        <button className="boton-icono" onClick={() => ir('respaldo')} aria-label="Respaldo">
+          ⋯
         </button>
-      </section>
+      </header>
 
-      <div className="ticks"></div>
+      <div className="pestanas">
+        <button className={filtro === 'activo' ? 'activa' : ''} onClick={() => setFiltro('activo')}>
+          Activos ({cuenta('activo')})
+        </button>
+        <button
+          className={filtro === 'potencial' ? 'activa' : ''}
+          onClick={() => setFiltro('potencial')}
+        >
+          Potenciales ({cuenta('potencial')})
+        </button>
+        <button className={filtro === 'todos' ? 'activa' : ''} onClick={() => setFiltro('todos')}>
+          Todos
+        </button>
+      </div>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      <input
+        className="buscador"
+        type="search"
+        placeholder="Buscar por nombre o teléfono"
+        value={busqueda}
+        onChange={(e) => setBusqueda(e.target.value)}
+      />
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      {visibles.length === 0 ? (
+        <p className="vacio">
+          {datos.alumnos.length === 0
+            ? 'Todavía no hay alumnos. Toca "+" para agregar el primero.'
+            : 'No hay alumnos que coincidan.'}
+        </p>
+      ) : (
+        <ul className="lista">
+          {visibles.map((a) => (
+            <li key={a.id}>
+              <button className="fila" onClick={() => ir('alumno/' + a.id)}>
+                <span className="avatar">{a.nombre.charAt(0).toUpperCase()}</span>
+                <span className="fila-texto">
+                  <strong>{a.nombre}</strong>
+                  <small>
+                    {ultimaVisita[a.id]
+                      ? 'Última vez: ' + formatearFecha(ultimaVisita[a.id])
+                      : 'Sin asistencias'}
+                  </small>
+                </span>
+                {filtro === 'todos' && (
+                  <span className={'etiqueta ' + a.estado}>{ESTADOS[a.estado]}</span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <button className="boton-flotante" onClick={() => ir('nuevo')} aria-label="Agregar alumno">
+        +
+      </button>
+    </div>
   )
 }
 
-export default App
+/* ---------- Ficha de un alumno ---------- */
+
+function FichaAlumno({ alumno, datos, acciones }) {
+  const [registrando, setRegistrando] = useState(false)
+
+  const historial = datos.asistencias
+    .filter((x) => x.alumnoId === alumno.id)
+    .sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0))
+
+  const clases = historial.filter((x) => x.tipo === 'clase').length
+  const actividades = historial.filter((x) => x.tipo === 'actividad').length
+
+  const cambiarEstado = () => {
+    acciones.guardarAlumno({
+      ...alumno,
+      estado: alumno.estado === 'activo' ? 'potencial' : 'activo',
+    })
+  }
+
+  const borrar = () => {
+    if (confirm(`¿Borrar a ${alumno.nombre} y todo su historial? No se puede deshacer.`)) {
+      acciones.borrarAlumno(alumno.id)
+      ir('')
+    }
+  }
+
+  return (
+    <div className="pantalla">
+      <header className="barra">
+        <button className="boton-icono" onClick={volver} aria-label="Volver">
+          ←
+        </button>
+        <h1>{alumno.nombre}</h1>
+        <button className="boton-texto" onClick={() => ir('editar/' + alumno.id)}>
+          Editar
+        </button>
+      </header>
+
+      <section className="tarjeta">
+        <div className="fila-estado">
+          <span className={'etiqueta ' + alumno.estado}>{ESTADOS[alumno.estado]}</span>
+          <button className="boton-texto" onClick={cambiarEstado}>
+            Pasar a {alumno.estado === 'activo' ? 'potencial' : 'activo'}
+          </button>
+        </div>
+        <Dato titulo="Teléfono" valor={alumno.telefono} enlace={alumno.telefono && 'tel:' + alumno.telefono} />
+        <Dato titulo="Email" valor={alumno.email} enlace={alumno.email && 'mailto:' + alumno.email} />
+        <Dato titulo="Fecha de nacimiento" valor={formatearFecha(alumno.nacimiento)} />
+        <Dato titulo="Desde" valor={formatearFecha(alumno.alta)} />
+        <Dato titulo="Notas" valor={alumno.notas} />
+      </section>
+
+      <section className="tarjeta">
+        <div className="titulo-seccion">
+          <h2>Asistencias</h2>
+          <small>
+            {clases} {clases === 1 ? 'clase' : 'clases'} · {actividades}{' '}
+            {actividades === 1 ? 'actividad' : 'actividades'}
+          </small>
+        </div>
+
+        {registrando ? (
+          <FormAsistencia
+            alumnoId={alumno.id}
+            onGuardar={(x) => {
+              acciones.agregarAsistencia(x)
+              setRegistrando(false)
+            }}
+            onCancelar={() => setRegistrando(false)}
+          />
+        ) : (
+          <button className="boton-principal" onClick={() => setRegistrando(true)}>
+            Registrar asistencia
+          </button>
+        )}
+
+        {historial.length === 0 ? (
+          <p className="vacio">Todavía no tiene asistencias registradas.</p>
+        ) : (
+          <ul className="historial">
+            {historial.map((x) => (
+              <li key={x.id}>
+                <span className="historial-fecha">{formatearFecha(x.fecha)}</span>
+                <span className="historial-texto">
+                  <strong>{TIPOS[x.tipo]}</strong>
+                  {x.nota && <small>{x.nota}</small>}
+                </span>
+                <button
+                  className="boton-icono chico"
+                  aria-label="Borrar asistencia"
+                  onClick={() => {
+                    if (confirm('¿Borrar esta asistencia?')) acciones.borrarAsistencia(x.id)
+                  }}
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <button className="boton-peligro" onClick={borrar}>
+        Borrar alumno
+      </button>
+    </div>
+  )
+}
+
+function Dato({ titulo, valor, enlace }) {
+  if (!valor) return null
+  return (
+    <div className="dato">
+      <small>{titulo}</small>
+      {enlace ? <a href={enlace}>{valor}</a> : <span>{valor}</span>}
+    </div>
+  )
+}
+
+function FormAsistencia({ alumnoId, onGuardar, onCancelar }) {
+  const [fecha, setFecha] = useState(hoy())
+  const [tipo, setTipo] = useState('clase')
+  const [nota, setNota] = useState('')
+
+  const enviar = (e) => {
+    e.preventDefault()
+    if (!fecha) return
+    onGuardar({ id: nuevoId(), alumnoId, fecha, tipo, nota: nota.trim() })
+  }
+
+  return (
+    <form className="form-asistencia" onSubmit={enviar}>
+      <div className="selector">
+        {Object.entries(TIPOS).map(([valor, nombre]) => (
+          <button
+            type="button"
+            key={valor}
+            className={tipo === valor ? 'activa' : ''}
+            onClick={() => setTipo(valor)}
+          >
+            {nombre}
+          </button>
+        ))}
+      </div>
+      <label>
+        Fecha
+        <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} required />
+      </label>
+      <label>
+        Nota (opcional)
+        <input
+          type="text"
+          value={nota}
+          placeholder={tipo === 'actividad' ? 'Ej: salida al parque' : 'Ej: clase de prueba'}
+          onChange={(e) => setNota(e.target.value)}
+        />
+      </label>
+      <div className="botones">
+        <button type="button" className="boton-secundario" onClick={onCancelar}>
+          Cancelar
+        </button>
+        <button type="submit" className="boton-principal">
+          Guardar
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/* ---------- Formulario de alumno (nuevo o editar) ---------- */
+
+function FormAlumno({ alumno, onGuardar }) {
+  const [form, setForm] = useState(
+    alumno || {
+      nombre: '',
+      estado: 'potencial',
+      telefono: '',
+      email: '',
+      nacimiento: '',
+      alta: hoy(),
+      notas: '',
+    },
+  )
+
+  const cambiar = (campo) => (e) => setForm({ ...form, [campo]: e.target.value })
+
+  const enviar = (e) => {
+    e.preventDefault()
+    const nombre = form.nombre.trim()
+    if (!nombre) return
+    const id = alumno ? alumno.id : nuevoId()
+    onGuardar({ ...form, id, nombre })
+    if (alumno) volver()
+    else window.location.replace('#/alumno/' + id)
+  }
+
+  return (
+    <div className="pantalla">
+      <header className="barra">
+        <button className="boton-icono" onClick={volver} aria-label="Volver">
+          ←
+        </button>
+        <h1>{alumno ? 'Editar alumno' : 'Nuevo alumno'}</h1>
+      </header>
+
+      <form className="tarjeta formulario" onSubmit={enviar}>
+        <label>
+          Nombre y apellido *
+          <input value={form.nombre} onChange={cambiar('nombre')} required autoFocus />
+        </label>
+
+        <div className="campo">
+          Estado
+          <div className="selector">
+            {Object.entries(ESTADOS).map(([valor, nombre]) => (
+              <button
+                type="button"
+                key={valor}
+                className={form.estado === valor ? 'activa' : ''}
+                onClick={() => setForm({ ...form, estado: valor })}
+              >
+                {nombre}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <label>
+          Teléfono
+          <input type="tel" value={form.telefono} onChange={cambiar('telefono')} />
+        </label>
+        <label>
+          Email
+          <input type="email" value={form.email} onChange={cambiar('email')} />
+        </label>
+        <label>
+          Fecha de nacimiento
+          <input type="date" value={form.nacimiento} onChange={cambiar('nacimiento')} />
+        </label>
+        <label>
+          Desde (fecha de alta)
+          <input type="date" value={form.alta} onChange={cambiar('alta')} />
+        </label>
+        <label>
+          Notas
+          <textarea rows="4" value={form.notas} onChange={cambiar('notas')} />
+        </label>
+
+        <button type="submit" className="boton-principal">
+          Guardar
+        </button>
+      </form>
+    </div>
+  )
+}
+
+/* ---------- Respaldo (exportar / importar) ---------- */
+
+function Respaldo({ datos, acciones }) {
+  const [mensaje, setMensaje] = useState('')
+
+  const exportar = () => {
+    const blob = new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `alumnos-respaldo-${hoy()}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+    setMensaje('Respaldo descargado.')
+  }
+
+  const importar = (e) => {
+    const archivo = e.target.files[0]
+    e.target.value = ''
+    if (!archivo) return
+    const lector = new FileReader()
+    lector.onload = () => {
+      try {
+        const nuevos = JSON.parse(lector.result)
+        if (!Array.isArray(nuevos.alumnos)) throw new Error()
+        if (
+          confirm(
+            `El respaldo tiene ${nuevos.alumnos.length} alumnos. Va a reemplazar todos los datos actuales. ¿Continuar?`,
+          )
+        ) {
+          acciones.reemplazarTodo(nuevos)
+          setMensaje('Datos restaurados.')
+        }
+      } catch {
+        setMensaje('Ese archivo no es un respaldo válido.')
+      }
+    }
+    lector.readAsText(archivo)
+  }
+
+  return (
+    <div className="pantalla">
+      <header className="barra">
+        <button className="boton-icono" onClick={volver} aria-label="Volver">
+          ←
+        </button>
+        <h1>Respaldo</h1>
+      </header>
+
+      <section className="tarjeta">
+        <p>
+          Los datos se guardan solo en este dispositivo. Descarga un respaldo de vez en cuando para
+          no perderlos, o para pasarlos a otro dispositivo.
+        </p>
+        <p>
+          <strong>{datos.alumnos.length}</strong> alumnos ·{' '}
+          <strong>{datos.asistencias.length}</strong> asistencias
+        </p>
+        <button className="boton-principal" onClick={exportar}>
+          Descargar respaldo
+        </button>
+        <label className="boton-secundario boton-archivo">
+          Restaurar desde un respaldo
+          <input type="file" accept="application/json,.json" onChange={importar} hidden />
+        </label>
+        {mensaje && <p className="mensaje">{mensaje}</p>}
+      </section>
+    </div>
+  )
+}
