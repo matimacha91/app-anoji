@@ -20,6 +20,9 @@ export function hoy() {
   return `${d.getFullYear()}-${mm}-${dd}`
 }
 
+// Ids de los grupos de un alumno (hasta dos), sin vacíos.
+export const gruposDe = (a) => [a.grupoId, a.grupo2Id].filter(Boolean)
+
 export function formatearFecha(iso) {
   if (!iso) return ''
   const [a, m, d] = iso.split('-')
@@ -190,7 +193,11 @@ export function useDatos() {
           (d) => ({
             ...d,
             grupos: d.grupos.filter((g) => g.id !== id),
-            alumnos: d.alumnos.map((a) => (a.grupoId === id ? { ...a, grupoId: '' } : a)),
+            alumnos: d.alumnos.map((a) => {
+              if (a.grupoId === id) return { ...a, grupoId: a.grupo2Id || '', grupo2Id: '' }
+              if (a.grupo2Id === id) return { ...a, grupo2Id: '' }
+              return a
+            }),
           }),
           () => api('DELETE', '/api/grupos/' + encodeURIComponent(id)),
         ),

@@ -162,7 +162,11 @@ function limpiarAlumno(b) {
     beitChabad: texto(b?.beitChabad, 200),
     shliach: texto(b?.shliach, 200),
     grupoId: texto(b?.grupoId, 100),
+    grupo2Id: texto(b?.grupo2Id, 100),
   }
+  // Si eligió el mismo grupo dos veces, o solo el segundo, se acomoda.
+  if (alumno.grupo2Id === alumno.grupoId) alumno.grupo2Id = ''
+  if (!alumno.grupoId) [alumno.grupoId, alumno.grupo2Id] = [alumno.grupo2Id, '']
   if (!alumno.id || !alumno.nombre || !ESTADOS.includes(alumno.estado)) return null
   return alumno
 }
@@ -188,19 +192,19 @@ function limpiarAsistencia(b) {
 }
 
 const COLUMNAS_ALUMNO =
-  'id, nombre, estado, telefono, email, nacimiento, alta, notas, barrio, beit_chabad AS "beitChabad", shliach, grupo_id AS "grupoId"'
+  'id, nombre, estado, telefono, email, nacimiento, alta, notas, barrio, beit_chabad AS "beitChabad", shliach, grupo_id AS "grupoId", grupo2_id AS "grupo2Id"'
 const COLUMNAS_ASISTENCIA = 'id, alumno_id AS "alumnoId", fecha, tipo, nota'
 
 async function guardarAlumno(q, a) {
   await q.query(
-    `INSERT INTO alumnos (id, nombre, estado, telefono, email, nacimiento, alta, notas, barrio, beit_chabad, shliach, grupo_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+    `INSERT INTO alumnos (id, nombre, estado, telefono, email, nacimiento, alta, notas, barrio, beit_chabad, shliach, grupo_id, grupo2_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      ON CONFLICT (id) DO UPDATE SET nombre = $2, estado = $3, telefono = $4, email = $5,
        nacimiento = $6, alta = $7, notas = $8, barrio = $9, beit_chabad = $10, shliach = $11,
-       grupo_id = $12, actualizado = now()`,
+       grupo_id = $12, grupo2_id = $13, actualizado = now()`,
     [
       a.id, a.nombre, a.estado, a.telefono, a.email, a.nacimiento, a.alta, a.notas,
-      a.barrio, a.beitChabad, a.shliach, a.grupoId,
+      a.barrio, a.beitChabad, a.shliach, a.grupoId, a.grupo2Id,
     ],
   )
 }
@@ -254,7 +258,9 @@ app.delete(
   '/api/grupos/:id',
   manejar(async (req, res) => {
     await db.transaccion(async (tx) => {
-      await tx.query("UPDATE alumnos SET grupo_id = '' WHERE grupo_id = $1", [req.params.id])
+      // Si era su primer grupo, el segundo pasa a ser el primero.
+      await tx.query("UPDATE alumnos SET grupo_id = grupo2_id, grupo2_id = '' WHERE grupo_id = $1", [req.params.id])
+      await tx.query("UPDATE alumnos SET grupo2_id = '' WHERE grupo2_id = $1", [req.params.id])
       await tx.query('DELETE FROM grupos WHERE id = $1', [req.params.id])
     })
     res.json({ ok: true })

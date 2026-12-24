@@ -35,13 +35,14 @@ const ESQUEMA = `
   ALTER TABLE alumnos ADD COLUMN IF NOT EXISTS beit_chabad TEXT NOT NULL DEFAULT '';
   ALTER TABLE alumnos ADD COLUMN IF NOT EXISTS shliach TEXT NOT NULL DEFAULT '';
 
-  -- Grupos: cada alumno puede tener un grupo (grupo_id vacío = sin grupo).
+  -- Grupos: cada alumno puede tener hasta dos grupos (grupo_id y grupo2_id; vacío = sin grupo).
   CREATE TABLE IF NOT EXISTS grupos (
     id TEXT PRIMARY KEY,
     nombre TEXT NOT NULL,
     creado TIMESTAMPTZ NOT NULL DEFAULT now()
   );
   ALTER TABLE alumnos ADD COLUMN IF NOT EXISTS grupo_id TEXT NOT NULL DEFAULT '';
+  ALTER TABLE alumnos ADD COLUMN IF NOT EXISTS grupo2_id TEXT NOT NULL DEFAULT '';
 `
 
 export const enRailway = Boolean(process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RAILWAY_ENVIRONMENT)

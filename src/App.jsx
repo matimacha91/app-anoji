@@ -4,6 +4,7 @@ import {
   nuevoId,
   hoy,
   formatearFecha,
+  gruposDe,
   leerDatosLocales,
   borrarDatosLocales,
 } from './datos.js'
@@ -215,8 +216,8 @@ function Lista({ datos, acciones }) {
   const grupoValido = grupoFiltro === 'sin' || nombreGrupo[grupoFiltro] ? grupoFiltro : ''
   const delGrupo = datos.alumnos.filter((a) => {
     if (!grupoValido) return true
-    const tiene = a.grupoId && nombreGrupo[a.grupoId]
-    return grupoValido === 'sin' ? !tiene : a.grupoId === grupoValido
+    const suyos = gruposDe(a).filter((id) => nombreGrupo[id])
+    return grupoValido === 'sin' ? suyos.length === 0 : suyos.includes(grupoValido)
   })
 
   const cuenta = (estado) => delGrupo.filter((a) => a.estado === estado).length
@@ -301,7 +302,11 @@ function Lista({ datos, acciones }) {
                 <span className="fila-texto">
                   <strong>{a.nombre}</strong>
                   <small>
-                    {nombreGrupo[a.grupoId] && nombreGrupo[a.grupoId] + ' · '}
+                    {gruposDe(a)
+                      .map((id) => nombreGrupo[id])
+                      .filter(Boolean)
+                      .map((nombre) => nombre + ' · ')
+                      .join('')}
                     {ultimaVisita[a.id]
                       ? 'Última vez: ' + formatearFecha(ultimaVisita[a.id])
                       : 'Sin asistencias'}
@@ -373,8 +378,13 @@ function FichaAlumno({ alumno, datos, acciones }) {
         <Dato titulo="Teléfono" valor={alumno.telefono} enlace={alumno.telefono && 'tel:' + alumno.telefono} />
         <Dato titulo="Email" valor={alumno.email} enlace={alumno.email && 'mailto:' + alumno.email} />
         <Dato
-          titulo="Grupo"
-          valor={datos.grupos.find((g) => g.id === alumno.grupoId)?.nombre || 'Sin grupo'}
+          titulo={gruposDe(alumno).length > 1 ? 'Grupos' : 'Grupo'}
+          valor={
+            gruposDe(alumno)
+              .map((id) => datos.grupos.find((g) => g.id === id)?.nombre)
+              .filter(Boolean)
+              .join(', ') || 'Sin grupo'
+          }
         />
         <Dato titulo="Barrio" valor={alumno.barrio} />
         <Dato titulo="Beit Chabad" valor={alumno.beitChabad} />
@@ -513,6 +523,7 @@ function FormAlumno({ alumno, grupos, onGuardar }) {
     beitChabad: '',
     shliach: '',
     grupoId: '',
+    grupo2Id: '',
     nacimiento: '',
     alta: alumno ? '' : hoy(),
     notas: '',
@@ -521,12 +532,20 @@ function FormAlumno({ alumno, grupos, onGuardar }) {
 
   const cambiar = (campo) => (e) => setForm({ ...form, [campo]: e.target.value })
 
+  // Hasta dos grupos. Si un grupo ya no existe, se trata como vacío.
+  const existeGrupo = (id) => grupos.some((g) => g.id === id)
+  const grupo1 = existeGrupo(form.grupoId) ? form.grupoId : ''
+  const grupo2 = grupo1 && existeGrupo(form.grupo2Id) && form.grupo2Id !== grupo1 ? form.grupo2Id : ''
+  const elegirGrupo1 = (id) =>
+    // Sin primer grupo no hay segundo; y no puede repetir el mismo.
+    setForm({ ...form, grupoId: id, grupo2Id: id && form.grupo2Id !== id ? form.grupo2Id : '' })
+
   const enviar = (e) => {
     e.preventDefault()
     const nombre = form.nombre.trim()
     if (!nombre) return
     const id = alumno ? alumno.id : nuevoId()
-    onGuardar({ ...form, id, nombre })
+    onGuardar({ ...form, id, nombre, grupoId: grupo1, grupo2Id: grupo2 })
     if (alumno) volver()
     else window.location.replace('#/alumno/' + id)
   }
@@ -564,10 +583,7 @@ function FormAlumno({ alumno, grupos, onGuardar }) {
 
         <label>
           Grupo
-          <select
-            value={grupos.some((g) => g.id === form.grupoId) ? form.grupoId : ''}
-            onChange={cambiar('grupoId')}
-          >
+          <select value={grupo1} onChange={(e) => elegirGrupo1(e.target.value)}>
             <option value="">Sin grupo</option>
             {[...grupos]
               .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
@@ -581,6 +597,23 @@ function FormAlumno({ alumno, grupos, onGuardar }) {
             <small className="ayuda">Todavía no hay grupos. Créalos desde "Grupos" en la lista.</small>
           )}
         </label>
+
+        {grupo1 && grupos.length > 1 && (
+          <label>
+            Segundo grupo (opcional)
+            <select value={grupo2} onChange={cambiar('grupo2Id')}>
+              <option value="">Ninguno</option>
+              {[...grupos]
+              .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+                .filter((g) => g.id !== grupo1)
+                .map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.nombre}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
 
         <label>
           Teléfono
@@ -634,7 +667,7 @@ function Grupos({ datos, acciones }) {
   const grupos = [...datos.grupos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
   const alumnosDe = (id) =>
     datos.alumnos
-      .filter((a) => a.grupoId === id)
+      .filter((a) => gruposDe(a).includes(id))
       .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 
   const existe = (nombre, salvoId) =>
@@ -670,7 +703,7 @@ function Grupos({ datos, acciones }) {
     const cantidad = alumnosDe(grupo.id).length
     const detalle =
       cantidad > 0
-        ? ` Sus ${cantidad} ${cantidad === 1 ? 'alumno queda' : 'alumnos quedan'} sin grupo (no se borran).`
+        ? ` Se le quita este grupo a ${cantidad} ${cantidad === 1 ? 'alumno' : 'alumnos'} (no se borran).`
         : ''
     if (confirm(`¿Borrar el grupo "${grupo.nombre}"?${detalle}`)) {
       acciones.borrarGrupo(grupo.id)
