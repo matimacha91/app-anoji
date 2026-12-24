@@ -339,3 +339,68 @@
   color: var(--verde);
   font-weight: 600;
 }
+
+.tarjeta h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+/* Ingreso y pantallas de espera */
+.centro {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100vh;
+  padding-bottom: 0;
+}
+
+.centro .tarjeta {
+  text-align: center;
+}
+
+.centro .formulario {
+  text-align: left;
+}
+
+.titulo-ingreso {
+  margin: 0;
+  text-align: center;
+  color: var(--color);
+}
+
+.error {
+  margin: 0;
+  color: var(--rojo);
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Avisos */
+.aviso {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: #fee2e2;
+  color: var(--rojo);
+  font-weight: 600;
+}
+
+.aviso span {
+  flex: 1;
+}
+
+.aviso-local {
+  background: var(--ambar-suave);
+}
+
+.aviso-local p {
+  margin-top: 0;
+}

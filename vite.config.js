@@ -4,16 +4,18 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
-  // "npm start" sirve la app ya compilada. Railway indica el puerto con PORT.
-  preview: {
-    host: true,
-    port: Number(process.env.PORT) || 4173,
-    allowedHosts: true,
+  // En desarrollo ("npm run dev"), las llamadas a /api van al servidor ("npm run dev:api").
+  server: {
+    proxy: { '/api': 'http://localhost:3000' },
   },
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: {
+        // Los datos siempre se piden al servidor, nunca se guardan en caché.
+        navigateFallbackDenylist: [/^\/api\//],
+      },
       manifest: {
         name: 'Anoji',
         short_name: 'Anoji',

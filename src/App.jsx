@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useDatos, nuevoId, hoy, formatearFecha } from './datos.js'
+import {
+  useDatos,
+  nuevoId,
+  hoy,
+  formatearFecha,
+  leerDatosLocales,
+  borrarDatosLocales,
+} from './datos.js'
 import './App.css'
 
 // Navegación con "#" en la dirección, así el botón "atrás" del celular funciona.
@@ -37,7 +44,92 @@ const TIPOS = {
 }
 
 export default function App() {
-  const [datos, acciones] = useDatos()
+  const { estado, mensaje, aviso, datos, acciones } = useDatos()
+
+  if (estado === 'cargando') {
+    return <Centro>Cargando…</Centro>
+  }
+  if (estado === 'ingreso') {
+    return <Ingreso onEntrar={acciones.entrar} />
+  }
+  if (estado === 'configurar' || estado === 'sin-conexion') {
+    return (
+      <Centro>
+        <p>{mensaje}</p>
+        <button className="boton-principal" onClick={acciones.reintentar}>
+          Reintentar
+        </button>
+      </Centro>
+    )
+  }
+
+  return (
+    <>
+      {aviso && (
+        <div className="aviso" role="alert">
+          <span>{aviso}</span>
+          <button className="boton-icono chico" onClick={acciones.cerrarAviso} aria-label="Cerrar">
+            ✕
+          </button>
+        </div>
+      )}
+      <Pantallas datos={datos} acciones={acciones} />
+    </>
+  )
+}
+
+function Centro({ children }) {
+  return (
+    <div className="pantalla centro">
+      <div className="tarjeta">{children}</div>
+    </div>
+  )
+}
+
+/* ---------- Ingreso con contraseña ---------- */
+
+function Ingreso({ onEntrar }) {
+  const [contrasena, setContrasena] = useState('')
+  const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
+
+  const enviar = async (e) => {
+    e.preventDefault()
+    setEnviando(true)
+    setError('')
+    try {
+      await onEntrar(contrasena)
+    } catch (err) {
+      setError(err.message)
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <div className="pantalla centro">
+      <form className="tarjeta formulario" onSubmit={enviar}>
+        <h1 className="titulo-ingreso">Anoji</h1>
+        <label>
+          Contraseña
+          <input
+            type="password"
+            autoComplete="current-password"
+            value={contrasena}
+            onChange={(e) => setContrasena(e.target.value)}
+            required
+            autoFocus
+          />
+        </label>
+        {error && <p className="error">{error}</p>}
+        <button type="submit" className="boton-principal" disabled={enviando}>
+          {enviando ? 'Entrando…' : 'Entrar'}
+        </button>
+      </form>
+    </div>
+  )
+}
+
+function Pantallas({ datos, acciones }) {
   const [pantalla, id] = useRuta()
 
   const alumno = id ? datos.alumnos.find((a) => a.id === id) : null
@@ -54,12 +146,44 @@ export default function App() {
   if (pantalla === 'respaldo') {
     return <Respaldo datos={datos} acciones={acciones} />
   }
-  return <Lista datos={datos} />
+  return <Lista datos={datos} acciones={acciones} />
+}
+
+/* ---------- Subir datos que quedaron solo en este dispositivo ---------- */
+
+function DatosLocales({ acciones }) {
+  const [locales, setLocales] = useState(leerDatosLocales)
+  const [enviando, setEnviando] = useState(false)
+
+  if (!locales) return null
+
+  const subir = async () => {
+    setEnviando(true)
+    try {
+      await acciones.importar(locales, 'sumar')
+      borrarDatosLocales()
+      setLocales(null)
+    } catch {
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <div className="tarjeta aviso-local">
+      <p>
+        En este dispositivo hay <strong>{locales.alumnos.length}</strong> alumnos de antes que todavía
+        no están en la base de datos.
+      </p>
+      <button className="boton-principal" onClick={subir} disabled={enviando}>
+        {enviando ? 'Subiendo…' : 'Subirlos a la base de datos'}
+      </button>
+    </div>
+  )
 }
 
 /* ---------- Lista de alumnos ---------- */
 
-function Lista({ datos }) {
+function Lista({ datos, acciones }) {
   const [filtro, setFiltro] = useState('activo')
   const [busqueda, setBusqueda] = useState('')
 
@@ -88,10 +212,12 @@ function Lista({ datos }) {
     <div className="pantalla">
       <header className="barra">
         <h1>Alumnos</h1>
-        <button className="boton-icono" onClick={() => ir('respaldo')} aria-label="Respaldo">
+        <button className="boton-icono" onClick={() => ir('respaldo')} aria-label="Opciones">
           ⋯
         </button>
       </header>
+
+      <DatosLocales acciones={acciones} />
 
       <div className="pestanas">
         <button className={filtro === 'activo' ? 'activa' : ''} onClick={() => setFiltro('activo')}>
@@ -429,20 +555,27 @@ function Respaldo({ datos, acciones }) {
     e.target.value = ''
     if (!archivo) return
     const lector = new FileReader()
-    lector.onload = () => {
+    lector.onload = async () => {
+      let nuevos
       try {
-        const nuevos = JSON.parse(lector.result)
+        nuevos = JSON.parse(lector.result)
         if (!Array.isArray(nuevos.alumnos)) throw new Error()
-        if (
-          confirm(
-            `El respaldo tiene ${nuevos.alumnos.length} alumnos. Va a reemplazar todos los datos actuales. ¿Continuar?`,
-          )
-        ) {
-          acciones.reemplazarTodo(nuevos)
-          setMensaje('Datos restaurados.')
-        }
       } catch {
         setMensaje('Ese archivo no es un respaldo válido.')
+        return
+      }
+      if (
+        !confirm(
+          `El respaldo tiene ${nuevos.alumnos.length} alumnos. Va a reemplazar todos los datos actuales. ¿Continuar?`,
+        )
+      ) {
+        return
+      }
+      try {
+        await acciones.importar(nuevos, 'reemplazar')
+        setMensaje('Datos restaurados.')
+      } catch (err) {
+        setMensaje(err.message)
       }
     }
     lector.readAsText(archivo)
@@ -454,13 +587,14 @@ function Respaldo({ datos, acciones }) {
         <button className="boton-icono" onClick={volver} aria-label="Volver">
           ←
         </button>
-        <h1>Respaldo</h1>
+        <h1>Opciones</h1>
       </header>
 
       <section className="tarjeta">
+        <h2>Respaldo</h2>
         <p>
-          Los datos se guardan solo en este dispositivo. Descarga un respaldo de vez en cuando para
-          no perderlos, o para pasarlos a otro dispositivo.
+          Los datos se guardan en la base de datos en internet. Igual puedes descargar una copia en
+          un archivo cuando quieras.
         </p>
         <p>
           <strong>{datos.alumnos.length}</strong> alumnos ·{' '}
@@ -475,6 +609,10 @@ function Respaldo({ datos, acciones }) {
         </label>
         {mensaje && <p className="mensaje">{mensaje}</p>}
       </section>
+
+      <button className="boton-peligro" onClick={acciones.salir}>
+        Cerrar sesión
+      </button>
     </div>
   )
 }
