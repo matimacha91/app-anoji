@@ -136,7 +136,7 @@ app.use('/api', (req, res, next) => {
 
 /* ---------- Validación ---------- */
 
-const ESTADOS = ['activo', 'potencial']
+const ESTADOS = ['activo', 'inactivo', 'potencial']
 const TIPOS = ['clase', 'actividad']
 const FECHA = /^\d{4}-\d{2}-\d{2}$/
 

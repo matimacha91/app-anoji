@@ -35,8 +35,16 @@ function volver() {
 
 const ESTADOS = {
   activo: 'Activo',
+  inactivo: 'No activo',
   potencial: 'Potencial',
 }
+
+const PESTANAS = [
+  ['activo', 'Activos'],
+  ['inactivo', 'No activos'],
+  ['potencial', 'Potenciales'],
+  ['todos', 'Todos'],
+]
 
 const TIPOS = {
   clase: 'Clase',
@@ -220,18 +228,16 @@ function Lista({ datos, acciones }) {
       <DatosLocales acciones={acciones} />
 
       <div className="pestanas">
-        <button className={filtro === 'activo' ? 'activa' : ''} onClick={() => setFiltro('activo')}>
-          Activos ({cuenta('activo')})
-        </button>
-        <button
-          className={filtro === 'potencial' ? 'activa' : ''}
-          onClick={() => setFiltro('potencial')}
-        >
-          Potenciales ({cuenta('potencial')})
-        </button>
-        <button className={filtro === 'todos' ? 'activa' : ''} onClick={() => setFiltro('todos')}>
-          Todos
-        </button>
+        {PESTANAS.map(([valor, nombre]) => (
+          <button
+            key={valor}
+            className={filtro === valor ? 'activa' : ''}
+            onClick={() => setFiltro(valor)}
+          >
+            <span>{nombre}</span>
+            <small>{valor === 'todos' ? datos.alumnos.length : cuenta(valor)}</small>
+          </button>
+        ))}
       </div>
 
       <input
@@ -290,11 +296,8 @@ function FichaAlumno({ alumno, datos, acciones }) {
   const clases = historial.filter((x) => x.tipo === 'clase').length
   const actividades = historial.filter((x) => x.tipo === 'actividad').length
 
-  const cambiarEstado = () => {
-    acciones.guardarAlumno({
-      ...alumno,
-      estado: alumno.estado === 'activo' ? 'potencial' : 'activo',
-    })
+  const cambiarEstado = (estado) => {
+    if (estado !== alumno.estado) acciones.guardarAlumno({ ...alumno, estado })
   }
 
   const borrar = () => {
@@ -317,11 +320,16 @@ function FichaAlumno({ alumno, datos, acciones }) {
       </header>
 
       <section className="tarjeta">
-        <div className="fila-estado">
-          <span className={'etiqueta ' + alumno.estado}>{ESTADOS[alumno.estado]}</span>
-          <button className="boton-texto" onClick={cambiarEstado}>
-            Pasar a {alumno.estado === 'activo' ? 'potencial' : 'activo'}
-          </button>
+        <div className="selector selector-estado">
+          {Object.entries(ESTADOS).map(([valor, nombre]) => (
+            <button
+              key={valor}
+              className={alumno.estado === valor ? 'activa ' + valor : ''}
+              onClick={() => cambiarEstado(valor)}
+            >
+              {nombre}
+            </button>
+          ))}
         </div>
         <Dato titulo="Teléfono" valor={alumno.telefono} enlace={alumno.telefono && 'tel:' + alumno.telefono} />
         <Dato titulo="Email" valor={alumno.email} enlace={alumno.email && 'mailto:' + alumno.email} />

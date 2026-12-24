@@ -166,6 +166,46 @@
   color: var(--ambar);
 }
 
+.etiqueta.inactivo {
+  background: var(--borde);
+  color: var(--texto-suave);
+}
+
+/* Pestañas con el número debajo, para que entren 4 en el celular */
+.pestanas button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+  padding: 6px 2px;
+  font-size: 0.82rem;
+}
+
+.pestanas button small {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+/* Selector de estado en la ficha, con el color de cada estado */
+.selector-estado {
+  margin-bottom: 8px;
+}
+
+.selector-estado button.activa.activo {
+  background: var(--verde-suave);
+  color: var(--verde);
+}
+
+.selector-estado button.activa.inactivo {
+  background: var(--tarjeta);
+  color: var(--texto);
+}
+
+.selector-estado button.activa.potencial {
+  background: var(--ambar-suave);
+  color: var(--ambar);
+}
+
 .vacio {
   color: var(--texto-suave);
   text-align: center;
