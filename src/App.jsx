@@ -325,6 +325,9 @@ function FichaAlumno({ alumno, datos, acciones }) {
         </div>
         <Dato titulo="Teléfono" valor={alumno.telefono} enlace={alumno.telefono && 'tel:' + alumno.telefono} />
         <Dato titulo="Email" valor={alumno.email} enlace={alumno.email && 'mailto:' + alumno.email} />
+        <Dato titulo="Barrio" valor={alumno.barrio} />
+        <Dato titulo="Beit Chabad" valor={alumno.beitChabad} />
+        <Dato titulo="Shliach" valor={alumno.shliach} />
         <Dato titulo="Fecha de nacimiento" valor={formatearFecha(alumno.nacimiento)} />
         <Dato titulo="Desde" valor={formatearFecha(alumno.alta)} />
         <Dato titulo="Notas" valor={alumno.notas} />
@@ -450,17 +453,19 @@ function FormAsistencia({ alumnoId, onGuardar, onCancelar }) {
 /* ---------- Formulario de alumno (nuevo o editar) ---------- */
 
 function FormAlumno({ alumno, onGuardar }) {
-  const [form, setForm] = useState(
-    alumno || {
-      nombre: '',
-      estado: 'potencial',
-      telefono: '',
-      email: '',
-      nacimiento: '',
-      alta: hoy(),
-      notas: '',
-    },
-  )
+  const [form, setForm] = useState({
+    nombre: '',
+    estado: 'potencial',
+    telefono: '',
+    email: '',
+    barrio: '',
+    beitChabad: '',
+    shliach: '',
+    nacimiento: '',
+    alta: alumno ? '' : hoy(),
+    notas: '',
+    ...alumno,
+  })
 
   const cambiar = (campo) => (e) => setForm({ ...form, [campo]: e.target.value })
 
@@ -512,6 +517,18 @@ function FormAlumno({ alumno, onGuardar }) {
         <label>
           Email
           <input type="email" value={form.email} onChange={cambiar('email')} />
+        </label>
+        <label>
+          Barrio
+          <input value={form.barrio} onChange={cambiar('barrio')} />
+        </label>
+        <label>
+          Beit Chabad
+          <input value={form.beitChabad} onChange={cambiar('beitChabad')} />
+        </label>
+        <label>
+          Shliach
+          <input value={form.shliach} onChange={cambiar('shliach')} />
         </label>
         <label>
           Fecha de nacimiento

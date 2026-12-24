@@ -158,6 +158,9 @@ function limpiarAlumno(b) {
     nacimiento: fechaOpcional(b?.nacimiento),
     alta: fechaOpcional(b?.alta),
     notas: texto(b?.notas, 5000),
+    barrio: texto(b?.barrio, 200),
+    beitChabad: texto(b?.beitChabad, 200),
+    shliach: texto(b?.shliach, 200),
   }
   if (!alumno.id || !alumno.nombre || !ESTADOS.includes(alumno.estado)) return null
   return alumno
@@ -177,15 +180,21 @@ function limpiarAsistencia(b) {
   return asistencia
 }
 
-const COLUMNAS_ALUMNO = 'id, nombre, estado, telefono, email, nacimiento, alta, notas'
+const COLUMNAS_ALUMNO =
+  'id, nombre, estado, telefono, email, nacimiento, alta, notas, barrio, beit_chabad AS "beitChabad", shliach'
 const COLUMNAS_ASISTENCIA = 'id, alumno_id AS "alumnoId", fecha, tipo, nota'
 
 async function guardarAlumno(q, a) {
   await q.query(
-    `INSERT INTO alumnos (${COLUMNAS_ALUMNO}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    `INSERT INTO alumnos (id, nombre, estado, telefono, email, nacimiento, alta, notas, barrio, beit_chabad, shliach)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      ON CONFLICT (id) DO UPDATE SET nombre = $2, estado = $3, telefono = $4, email = $5,
-       nacimiento = $6, alta = $7, notas = $8, actualizado = now()`,
-    [a.id, a.nombre, a.estado, a.telefono, a.email, a.nacimiento, a.alta, a.notas],
+       nacimiento = $6, alta = $7, notas = $8, barrio = $9, beit_chabad = $10, shliach = $11,
+       actualizado = now()`,
+    [
+      a.id, a.nombre, a.estado, a.telefono, a.email, a.nacimiento, a.alta, a.notas,
+      a.barrio, a.beitChabad, a.shliach,
+    ],
   )
 }
 

@@ -29,6 +29,11 @@ const ESQUEMA = `
     creado TIMESTAMPTZ NOT NULL DEFAULT now()
   );
   CREATE INDEX IF NOT EXISTS asistencias_alumno ON asistencias(alumno_id);
+
+  -- Campos agregados después (no borran nada de lo que ya existe).
+  ALTER TABLE alumnos ADD COLUMN IF NOT EXISTS barrio TEXT NOT NULL DEFAULT '';
+  ALTER TABLE alumnos ADD COLUMN IF NOT EXISTS beit_chabad TEXT NOT NULL DEFAULT '';
+  ALTER TABLE alumnos ADD COLUMN IF NOT EXISTS shliach TEXT NOT NULL DEFAULT '';
 `
 
 export const enRailway = Boolean(process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RAILWAY_ENVIRONMENT)
