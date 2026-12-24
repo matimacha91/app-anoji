@@ -143,10 +143,13 @@ function Pantallas({ datos, acciones }) {
   const alumno = id ? datos.alumnos.find((a) => a.id === id) : null
 
   if (pantalla === 'nuevo') {
-    return <FormAlumno onGuardar={acciones.guardarAlumno} />
+    return <FormAlumno grupos={datos.grupos} onGuardar={acciones.guardarAlumno} />
   }
   if (pantalla === 'editar' && alumno) {
-    return <FormAlumno alumno={alumno} onGuardar={acciones.guardarAlumno} />
+    return <FormAlumno alumno={alumno} grupos={datos.grupos} onGuardar={acciones.guardarAlumno} />
+  }
+  if (pantalla === 'grupos') {
+    return <Grupos datos={datos} acciones={acciones} />
   }
   if (pantalla === 'alumno' && alumno) {
     return <FichaAlumno alumno={alumno} datos={datos} acciones={acciones} />
@@ -203,10 +206,23 @@ function Lista({ datos, acciones }) {
     return m
   }, [datos.asistencias])
 
-  const cuenta = (estado) => datos.alumnos.filter((a) => a.estado === estado).length
+  // Filtro por grupo: '' = todos los grupos, 'sin' = sin grupo, o el id de un grupo.
+  const [grupoFiltro, setGrupoFiltro] = useState('')
+  const nombreGrupo = useMemo(
+    () => Object.fromEntries(datos.grupos.map((g) => [g.id, g.nombre])),
+    [datos.grupos],
+  )
+  const grupoValido = grupoFiltro === 'sin' || nombreGrupo[grupoFiltro] ? grupoFiltro : ''
+  const delGrupo = datos.alumnos.filter((a) => {
+    if (!grupoValido) return true
+    const tiene = a.grupoId && nombreGrupo[a.grupoId]
+    return grupoValido === 'sin' ? !tiene : a.grupoId === grupoValido
+  })
+
+  const cuenta = (estado) => delGrupo.filter((a) => a.estado === estado).length
 
   const texto = busqueda.trim().toLowerCase()
-  const visibles = datos.alumnos
+  const visibles = delGrupo
     .filter((a) => filtro === 'todos' || a.estado === filtro)
     .filter(
       (a) =>
@@ -220,6 +236,9 @@ function Lista({ datos, acciones }) {
     <div className="pantalla">
       <header className="barra">
         <h1>Alumnos</h1>
+        <button className="boton-texto" onClick={() => ir('grupos')}>
+          Grupos
+        </button>
         <button className="boton-icono" onClick={() => ir('respaldo')} aria-label="Opciones">
           ⋯
         </button>
@@ -235,10 +254,29 @@ function Lista({ datos, acciones }) {
             onClick={() => setFiltro(valor)}
           >
             <span>{nombre}</span>
-            <small>{valor === 'todos' ? datos.alumnos.length : cuenta(valor)}</small>
+            <small>{valor === 'todos' ? delGrupo.length : cuenta(valor)}</small>
           </button>
         ))}
       </div>
+
+      {datos.grupos.length > 0 && (
+        <select
+          className="buscador filtro-grupo"
+          value={grupoValido}
+          onChange={(e) => setGrupoFiltro(e.target.value)}
+          aria-label="Filtrar por grupo"
+        >
+          <option value="">Todos los grupos</option>
+          {[...datos.grupos]
+            .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+            .map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.nombre}
+              </option>
+            ))}
+          <option value="sin">Sin grupo</option>
+        </select>
+      )}
 
       <input
         className="buscador"
@@ -263,6 +301,7 @@ function Lista({ datos, acciones }) {
                 <span className="fila-texto">
                   <strong>{a.nombre}</strong>
                   <small>
+                    {nombreGrupo[a.grupoId] && nombreGrupo[a.grupoId] + ' · '}
                     {ultimaVisita[a.id]
                       ? 'Última vez: ' + formatearFecha(ultimaVisita[a.id])
                       : 'Sin asistencias'}
@@ -333,6 +372,10 @@ function FichaAlumno({ alumno, datos, acciones }) {
         </div>
         <Dato titulo="Teléfono" valor={alumno.telefono} enlace={alumno.telefono && 'tel:' + alumno.telefono} />
         <Dato titulo="Email" valor={alumno.email} enlace={alumno.email && 'mailto:' + alumno.email} />
+        <Dato
+          titulo="Grupo"
+          valor={datos.grupos.find((g) => g.id === alumno.grupoId)?.nombre || 'Sin grupo'}
+        />
         <Dato titulo="Barrio" valor={alumno.barrio} />
         <Dato titulo="Beit Chabad" valor={alumno.beitChabad} />
         <Dato titulo="Shliach" valor={alumno.shliach} />
@@ -460,7 +503,7 @@ function FormAsistencia({ alumnoId, onGuardar, onCancelar }) {
 
 /* ---------- Formulario de alumno (nuevo o editar) ---------- */
 
-function FormAlumno({ alumno, onGuardar }) {
+function FormAlumno({ alumno, grupos, onGuardar }) {
   const [form, setForm] = useState({
     nombre: '',
     estado: 'potencial',
@@ -469,6 +512,7 @@ function FormAlumno({ alumno, onGuardar }) {
     barrio: '',
     beitChabad: '',
     shliach: '',
+    grupoId: '',
     nacimiento: '',
     alta: alumno ? '' : hoy(),
     notas: '',
@@ -519,6 +563,26 @@ function FormAlumno({ alumno, onGuardar }) {
         </div>
 
         <label>
+          Grupo
+          <select
+            value={grupos.some((g) => g.id === form.grupoId) ? form.grupoId : ''}
+            onChange={cambiar('grupoId')}
+          >
+            <option value="">Sin grupo</option>
+            {[...grupos]
+              .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+              .map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.nombre}
+                </option>
+              ))}
+          </select>
+          {grupos.length === 0 && (
+            <small className="ayuda">Todavía no hay grupos. Créalos desde "Grupos" en la lista.</small>
+          )}
+        </label>
+
+        <label>
           Teléfono
           <input type="tel" value={form.telefono} onChange={cambiar('telefono')} />
         </label>
@@ -555,6 +619,161 @@ function FormAlumno({ alumno, onGuardar }) {
           Guardar
         </button>
       </form>
+    </div>
+  )
+}
+
+/* ---------- Grupos ---------- */
+
+function Grupos({ datos, acciones }) {
+  const [nuevo, setNuevo] = useState('')
+  const [editando, setEditando] = useState(null) // id del grupo que se está renombrando
+  const [nombreEditado, setNombreEditado] = useState('')
+  const [abierto, setAbierto] = useState(null) // id del grupo que muestra sus alumnos
+
+  const grupos = [...datos.grupos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+  const alumnosDe = (id) =>
+    datos.alumnos
+      .filter((a) => a.grupoId === id)
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+
+  const existe = (nombre, salvoId) =>
+    datos.grupos.some(
+      (g) => g.id !== salvoId && g.nombre.toLowerCase() === nombre.toLowerCase(),
+    )
+
+  const crear = (e) => {
+    e.preventDefault()
+    const nombre = nuevo.trim()
+    if (!nombre) return
+    if (existe(nombre)) {
+      alert('Ya hay un grupo con ese nombre.')
+      return
+    }
+    acciones.guardarGrupo({ id: nuevoId(), nombre })
+    setNuevo('')
+  }
+
+  const guardarNombre = (e, grupo) => {
+    e.preventDefault()
+    const nombre = nombreEditado.trim()
+    if (!nombre) return
+    if (existe(nombre, grupo.id)) {
+      alert('Ya hay un grupo con ese nombre.')
+      return
+    }
+    acciones.guardarGrupo({ ...grupo, nombre })
+    setEditando(null)
+  }
+
+  const borrar = (grupo) => {
+    const cantidad = alumnosDe(grupo.id).length
+    const detalle =
+      cantidad > 0
+        ? ` Sus ${cantidad} ${cantidad === 1 ? 'alumno queda' : 'alumnos quedan'} sin grupo (no se borran).`
+        : ''
+    if (confirm(`¿Borrar el grupo "${grupo.nombre}"?${detalle}`)) {
+      acciones.borrarGrupo(grupo.id)
+    }
+  }
+
+  return (
+    <div className="pantalla">
+      <header className="barra">
+        <button className="boton-icono" onClick={volver} aria-label="Volver">
+          ←
+        </button>
+        <h1>Grupos</h1>
+      </header>
+
+      <form className="tarjeta nuevo-grupo" onSubmit={crear}>
+        <input
+          value={nuevo}
+          onChange={(e) => setNuevo(e.target.value)}
+          placeholder="Nombre del grupo nuevo"
+          aria-label="Nombre del grupo nuevo"
+        />
+        <button type="submit" className="boton-principal" disabled={!nuevo.trim()}>
+          Crear
+        </button>
+      </form>
+
+      {grupos.length === 0 ? (
+        <p className="vacio">Todavía no hay grupos. Escribe un nombre arriba y toca "Crear".</p>
+      ) : (
+        <ul className="lista">
+          {grupos.map((g) => {
+            const alumnos = alumnosDe(g.id)
+            return (
+              <li key={g.id} className="grupo">
+                {editando === g.id ? (
+                  <form className="grupo-editar" onSubmit={(e) => guardarNombre(e, g)}>
+                    <input
+                      value={nombreEditado}
+                      onChange={(e) => setNombreEditado(e.target.value)}
+                      autoFocus
+                      aria-label="Nuevo nombre del grupo"
+                    />
+                    <button type="submit" className="boton-texto">
+                      Guardar
+                    </button>
+                    <button type="button" className="boton-texto gris" onClick={() => setEditando(null)}>
+                      Cancelar
+                    </button>
+                  </form>
+                ) : (
+                  <div className="grupo-fila">
+                    <button
+                      className="grupo-nombre"
+                      onClick={() => setAbierto(abierto === g.id ? null : g.id)}
+                    >
+                      <strong>{g.nombre}</strong>
+                      <small>
+                        {alumnos.length} {alumnos.length === 1 ? 'alumno' : 'alumnos'}{' '}
+                        {abierto === g.id ? '▲' : '▼'}
+                      </small>
+                    </button>
+                    <button
+                      className="boton-texto"
+                      onClick={() => {
+                        setEditando(g.id)
+                        setNombreEditado(g.nombre)
+                      }}
+                    >
+                      Renombrar
+                    </button>
+                    <button
+                      className="boton-icono chico"
+                      onClick={() => borrar(g)}
+                      aria-label={'Borrar grupo ' + g.nombre}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+
+                {abierto === g.id && editando !== g.id && (
+                  <div className="grupo-alumnos">
+                    {alumnos.length === 0 ? (
+                      <small>
+                        Sin alumnos. Para sumar uno, entra en el alumno, toca "Editar" y elige este
+                        grupo.
+                      </small>
+                    ) : (
+                      alumnos.map((a) => (
+                        <button key={a.id} className="grupo-alumno" onClick={() => ir('alumno/' + a.id)}>
+                          {a.nombre}
+                          <span className={'etiqueta ' + a.estado}>{ESTADOS[a.estado]}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
     </div>
   )
 }

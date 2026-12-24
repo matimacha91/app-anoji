@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 // Donde la versión anterior guardaba los datos en el dispositivo.
 const CLAVE_LOCAL = 'anoji-datos-v1'
 
-const VACIO = { alumnos: [], asistencias: [] }
+const VACIO = { alumnos: [], asistencias: [], grupos: [] }
 
 export function nuevoId() {
   return crypto.randomUUID()
@@ -93,7 +93,7 @@ export function useDatos() {
   const cargar = useCallback(async () => {
     try {
       const d = await api('GET', '/api/datos')
-      setDatos(d)
+      setDatos({ ...VACIO, ...d })
       setEstado('listo')
     } catch (e) {
       if (e.status === 0) {
@@ -146,6 +146,7 @@ export function useDatos() {
       return silencioso(
         guardar(
           (d) => ({
+            ...d,
             alumnos: d.alumnos.filter((a) => a.id !== id),
             asistencias: d.asistencias.filter((x) => x.alumnoId !== id),
           }),
@@ -166,6 +167,32 @@ export function useDatos() {
         guardar(
           (d) => ({ ...d, asistencias: d.asistencias.filter((x) => x.id !== id) }),
           () => api('DELETE', '/api/asistencias/' + encodeURIComponent(id)),
+        ),
+      )
+    },
+    guardarGrupo(grupo) {
+      return silencioso(
+        guardar(
+          (d) => {
+            const existe = d.grupos.some((g) => g.id === grupo.id)
+            const grupos = existe
+              ? d.grupos.map((g) => (g.id === grupo.id ? grupo : g))
+              : [...d.grupos, grupo]
+            return { ...d, grupos }
+          },
+          () => api('PUT', '/api/grupos/' + encodeURIComponent(grupo.id), grupo),
+        ),
+      )
+    },
+    borrarGrupo(id) {
+      return silencioso(
+        guardar(
+          (d) => ({
+            ...d,
+            grupos: d.grupos.filter((g) => g.id !== id),
+            alumnos: d.alumnos.map((a) => (a.grupoId === id ? { ...a, grupoId: '' } : a)),
+          }),
+          () => api('DELETE', '/api/grupos/' + encodeURIComponent(id)),
         ),
       )
     },

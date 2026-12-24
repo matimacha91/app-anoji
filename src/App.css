@@ -186,6 +186,93 @@
   opacity: 0.8;
 }
 
+/* Filtro por grupo en la lista */
+.filtro-grupo {
+  margin-bottom: 0;
+  appearance: auto;
+}
+
+.formulario select {
+  padding: 11px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  background: var(--tarjeta);
+  font: inherit;
+  font-weight: 400;
+}
+
+.ayuda {
+  font-weight: 400;
+  color: var(--texto-suave);
+}
+
+/* Pantalla de grupos */
+.nuevo-grupo {
+  display: flex;
+  gap: 8px;
+}
+
+.nuevo-grupo input,
+.grupo-editar input {
+  flex: 1;
+  min-width: 0;
+  padding: 11px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  font-size: 1rem;
+}
+
+.nuevo-grupo .boton-principal {
+  width: auto;
+  padding: 11px 18px;
+}
+
+.grupo-fila,
+.grupo-editar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 8px 14px;
+}
+
+.grupo-nombre {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+}
+
+.grupo-nombre small {
+  color: var(--texto-suave);
+}
+
+.boton-texto.gris {
+  color: var(--texto-suave);
+}
+
+.grupo-alumnos {
+  display: flex;
+  flex-direction: column;
+  padding: 0 14px 12px;
+  color: var(--texto-suave);
+}
+
+.grupo-alumno {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border: none;
+  border-top: 1px solid var(--borde);
+  background: transparent;
+  text-align: left;
+}
+
 /* Selector de estado en la ficha, con el color de cada estado */
 .selector-estado {
   margin-bottom: 8px;

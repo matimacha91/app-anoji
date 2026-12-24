@@ -161,9 +161,16 @@ function limpiarAlumno(b) {
     barrio: texto(b?.barrio, 200),
     beitChabad: texto(b?.beitChabad, 200),
     shliach: texto(b?.shliach, 200),
+    grupoId: texto(b?.grupoId, 100),
   }
   if (!alumno.id || !alumno.nombre || !ESTADOS.includes(alumno.estado)) return null
   return alumno
+}
+
+function limpiarGrupo(b) {
+  const grupo = { id: texto(b?.id, 100), nombre: texto(b?.nombre, 100) }
+  if (!grupo.id || !grupo.nombre) return null
+  return grupo
 }
 
 function limpiarAsistencia(b) {
@@ -181,20 +188,28 @@ function limpiarAsistencia(b) {
 }
 
 const COLUMNAS_ALUMNO =
-  'id, nombre, estado, telefono, email, nacimiento, alta, notas, barrio, beit_chabad AS "beitChabad", shliach'
+  'id, nombre, estado, telefono, email, nacimiento, alta, notas, barrio, beit_chabad AS "beitChabad", shliach, grupo_id AS "grupoId"'
 const COLUMNAS_ASISTENCIA = 'id, alumno_id AS "alumnoId", fecha, tipo, nota'
 
 async function guardarAlumno(q, a) {
   await q.query(
-    `INSERT INTO alumnos (id, nombre, estado, telefono, email, nacimiento, alta, notas, barrio, beit_chabad, shliach)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    `INSERT INTO alumnos (id, nombre, estado, telefono, email, nacimiento, alta, notas, barrio, beit_chabad, shliach, grupo_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      ON CONFLICT (id) DO UPDATE SET nombre = $2, estado = $3, telefono = $4, email = $5,
        nacimiento = $6, alta = $7, notas = $8, barrio = $9, beit_chabad = $10, shliach = $11,
-       actualizado = now()`,
+       grupo_id = $12, actualizado = now()`,
     [
       a.id, a.nombre, a.estado, a.telefono, a.email, a.nacimiento, a.alta, a.notas,
-      a.barrio, a.beitChabad, a.shliach,
+      a.barrio, a.beitChabad, a.shliach, a.grupoId,
     ],
+  )
+}
+
+async function guardarGrupo(q, g) {
+  await q.query(
+    `INSERT INTO grupos (id, nombre) VALUES ($1, $2)
+     ON CONFLICT (id) DO UPDATE SET nombre = $2`,
+    [g.id, g.nombre],
   )
 }
 
@@ -219,7 +234,30 @@ app.get(
   manejar(async (req, res) => {
     const alumnos = await db.query(`SELECT ${COLUMNAS_ALUMNO} FROM alumnos ORDER BY nombre`)
     const asistencias = await db.query(`SELECT ${COLUMNAS_ASISTENCIA} FROM asistencias ORDER BY fecha`)
-    res.json({ alumnos: alumnos.rows, asistencias: asistencias.rows })
+    const grupos = await db.query('SELECT id, nombre FROM grupos ORDER BY nombre')
+    res.json({ alumnos: alumnos.rows, asistencias: asistencias.rows, grupos: grupos.rows })
+  }),
+)
+
+app.put(
+  '/api/grupos/:id',
+  manejar(async (req, res) => {
+    const grupo = limpiarGrupo({ ...req.body, id: req.params.id })
+    if (!grupo) return res.status(400).json({ error: 'El grupo necesita un nombre.' })
+    await guardarGrupo(db, grupo)
+    res.json({ ok: true })
+  }),
+)
+
+// Borrar un grupo: sus alumnos quedan "sin grupo", no se borran.
+app.delete(
+  '/api/grupos/:id',
+  manejar(async (req, res) => {
+    await db.transaccion(async (tx) => {
+      await tx.query("UPDATE alumnos SET grupo_id = '' WHERE grupo_id = $1", [req.params.id])
+      await tx.query('DELETE FROM grupos WHERE id = $1', [req.params.id])
+    })
+    res.json({ ok: true })
   }),
 )
 
@@ -272,13 +310,18 @@ app.post(
     const asistencias = (Array.isArray(req.body?.asistencias) ? req.body.asistencias : []).map(
       limpiarAsistencia,
     )
-    if (alumnos.includes(null) || asistencias.includes(null)) {
+    const grupos = (Array.isArray(req.body?.grupos) ? req.body.grupos : []).map(limpiarGrupo)
+    if (alumnos.includes(null) || asistencias.includes(null) || grupos.includes(null)) {
       return res.status(400).json({ error: 'El respaldo tiene datos incompletos.' })
     }
     const ids = new Set(alumnos.map((a) => a.id))
 
     await db.transaccion(async (tx) => {
-      if (modo === 'reemplazar') await tx.query('DELETE FROM alumnos')
+      if (modo === 'reemplazar') {
+        await tx.query('DELETE FROM alumnos')
+        await tx.query('DELETE FROM grupos')
+      }
+      for (const g of grupos) await guardarGrupo(tx, g)
       for (const a of alumnos) await guardarAlumno(tx, a)
       for (const x of asistencias) {
         if (ids.has(x.alumnoId)) await guardarAsistencia(tx, x)
